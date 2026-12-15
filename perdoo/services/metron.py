@@ -16,10 +16,10 @@ from mokkari.sqlite_cache import SqliteCache
 from natsort import humansorted, ns
 from shortbox.metadata import ComicInfo, MetronInfo, comic_info as ci, metron_info as mi
 from shortbox.metadata.metron_info import Format, InformationSource
+from shortbox.phash import hamming_distance
 
 from perdoo import get_cache_home
 from perdoo.console import CONSOLE
-from perdoo.phash import hamming_distance
 from perdoo.services._models import MetadataResult, Query, set_comic_info_note_id
 from perdoo.services._provider import Candidate, IssueQuery, Provider, ProviderError, SeriesQuery
 from perdoo.settings import Service, Settings

@@ -18,13 +18,10 @@ from functools import cached_property
 
 from comicfn2dict import comicfn2dict
 from shortbox import Comic
-from shortbox.errors import MissingArchiveMemberError
 from shortbox.metadata import ComicInfo, MetronInfo
 from shortbox.metadata.metron_info import Id, InformationSource
 
 from perdoo import __version__
-from perdoo.console import CONSOLE
-from perdoo.phash import phash
 from perdoo.settings import Service
 
 _PERDOO_NOTE = re.compile(
@@ -83,19 +80,8 @@ class Query:
             query = query_from_comic_info(comic_info, comic.file.stem, sources)
         else:
             query = query_from_filename(comic.file.stem)
-        query.cover_source = lambda: _get_cover_hash(comic=comic)
+        query.cover_source = comic.get_cover_hash
         return query
-
-
-def _get_cover_hash(comic: Comic) -> str | None:
-    try:
-        return phash(comic.get_cover())
-    except (MissingArchiveMemberError, OSError) as err:
-        CONSOLE.print(
-            f"Unable to generate a cover hash for {comic.file.name!r}: {err}",
-            style="logging.level.warning",
-        )
-        return None
 
 
 def get_id(ids: list[Id], source: InformationSource) -> str | None:
