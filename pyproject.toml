@@ -56,7 +56,7 @@ dependencies = [
 description = "Unify and organize your comic collection."
 dynamic = ["version"]
 keywords = ["comic", "comics", "metadata", "tagger", "tagging"]
-license = "MIT"
+license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]
 maintainers = [
   { email = "buriedincode@duckpond.nz", name = "BuriedInCode" },
