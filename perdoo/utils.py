@@ -1,4 +1,12 @@
-__all__ = ["SEPARATOR_CHARS", "display", "flatten_dict", "is_same_path", "list_files", "sanitize"]
+__all__ = [
+    "SEPARATOR_CHARS",
+    "display",
+    "flatten_dict",
+    "is_same_path",
+    "list_files",
+    "remove_directory_entries",
+    "sanitize",
+]
 
 import re
 from pathlib import Path, PurePath
@@ -8,6 +16,7 @@ from msgspec import to_builtins
 from natsort import humansorted, ns
 from rich.markup import escape
 from rich.panel import Panel
+from shortbox import Comic
 from shortbox.metadata import Metadata
 
 from perdoo.console import CONSOLE
@@ -75,3 +84,10 @@ def sanitize(value: str | int | None, seperator: Literal["-", "_", ".", " "]) ->
 
 def is_same_path(left: PurePath, right: PurePath) -> bool:
     return left.parent == right.parent and left.name == right.name
+
+
+def remove_directory_entries(comic: Comic) -> list[str]:
+    removed = [name for name in comic.list_filenames() if name.endswith("/")]
+    for name in removed:
+        comic.remove_file(filename=name)
+    return removed

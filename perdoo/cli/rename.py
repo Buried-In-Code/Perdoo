@@ -2,7 +2,7 @@ __all__ = ["register"]
 
 from argparse import Namespace, _SubParsersAction
 from collections.abc import Sequence
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from natsort import humansorted, ns
 from shortbox import Comic
@@ -14,7 +14,7 @@ from perdoo.console import CONSOLE
 from perdoo.formats import IMAGE_EXTENSIONS, standardize_image_suffix
 from perdoo.naming import build_file
 from perdoo.settings import Settings
-from perdoo.utils import is_same_path
+from perdoo.utils import is_same_path, remove_directory_entries
 
 
 def register(subparsers: _SubParsersAction) -> None:
@@ -31,28 +31,48 @@ def register(subparsers: _SubParsersAction) -> None:
     parser.set_defaults(func=run)
 
 
+def plan_renames(filenames: Sequence[str], image_exts: Sequence[str]) -> dict[str, str]:
+    pad = len(str(len(filenames)))
+    files = humansorted((x for x in filenames if not x.endswith("/")), alg=ns.NA | ns.G | ns.P)
+    renames: dict[str, str] = {}
+    for idx, filename in enumerate(
+        x for x in files if PurePosixPath(x).suffix.lower() in image_exts
+    ):
+        suffix = standardize_image_suffix(PurePosixPath(filename).suffix)
+        renames[filename] = f"{str(idx).zfill(pad)}{suffix}"
+    others = [x for x in files if x not in renames]
+    taken = {*renames.values(), *(x for x in others if "/" not in x)}
+    for filename in others:
+        if "/" not in filename:
+            continue
+        new_name = PurePosixPath(filename).name
+        if new_name in taken:
+            CONSOLE.print(
+                f"Unable to move '{filename}' to the archive root: '{new_name}' already exists",
+                style="logging.level.warning",
+            )
+            continue
+        taken.add(new_name)
+        renames[filename] = new_name
+    return {old: new for old, new in renames.items() if old != new}
+
+
 def rename_comic(comic: Comic, image_exts: Sequence[str]) -> bool:
-    renamed = False
     try:
-        pad = len(str(len(comic.list_filenames())))
-        idx = 0
-        for filename in humansorted(comic.list_filenames(), alg=ns.NA | ns.G | ns.P):
-            suffix = Path(filename).suffix.lower()
-            if suffix in image_exts:
-                new_name = f"{str(idx).zfill(pad)}{standardize_image_suffix(suffix)}"
-                idx += 1
-                if filename != new_name:
-                    CONSOLE.print(
-                        f"Renaming '{comic.file.name}!/{filename}' to '{comic.file.name}!/{new_name}''",  # noqa: E501
-                        style="logging.level.info",
-                    )
-                    comic.rename_file(filename=filename, new_name=new_name, override=True)
-                    renamed = True
+        renames = plan_renames(filenames=comic.list_filenames(), image_exts=image_exts)
+        for filename, new_name in renames.items():
+            CONSOLE.print(
+                f"Renaming '{comic.file.name}!/{filename}' to '{comic.file.name}!/{new_name}'",
+                style="logging.level.info",
+            )
+        comic.rename_files(renames)
+        removed = remove_directory_entries(comic=comic)
     except ArchiveCapabilityError as err:
         CONSOLE.print(
             f"{err}: Consider converting to another format first", style="logging.level.warning"
         )
-    return renamed
+        return False
+    return bool(renames or removed)
 
 
 def rename_entry(entry: Path, target: Path, settings: Settings) -> Outcome:
