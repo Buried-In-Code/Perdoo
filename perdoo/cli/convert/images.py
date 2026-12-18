@@ -36,6 +36,7 @@ def convert_comic_images(
     pages = humansorted(
         name for name in existing if PurePosixPath(name).suffix.lower() in image_extensions
     )
+    renames: dict[str, str] = {}
     changed = 0
     failed = False
     for name in pages:
@@ -55,8 +56,7 @@ def convert_comic_images(
             verb = "rename" if rename_only else "convert"
             CONSOLE.print(f"Would {verb} {name!r} to {new_name!r}", style="logging.level.debug")
         elif rename_only:
-            comic.rename_file(filename=name, new_name=new_name)
-            CONSOLE.print(f"Renamed {name!r} to {new_name!r}")
+            renames[name] = new_name
         else:
             try:
                 data = convert_image(data=comic.read_file(filename=name), target=target)
@@ -75,6 +75,10 @@ def convert_comic_images(
             )
         existing.add(new_name)
         changed += 1
+    if renames:
+        comic.rename_files(renames)
+        for name, new_name in renames.items():
+            CONSOLE.print(f"Renamed {name!r} to {new_name!r}")
     if failed:
         return Outcome.FAILED
     return Outcome.SUCCESS if changed else Outcome.UNCHANGED

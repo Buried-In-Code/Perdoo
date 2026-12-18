@@ -245,6 +245,26 @@ def test_convert_comic_images_keeps_subfolders(tmp_path: Path) -> None:
     assert names == ["chapter 1/001.jpg"]
 
 
+def test_convert_comic_images_renames_pages_in_a_single_bulk_call(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    jpeg = _encode(_pattern(), "JPEG")
+    file = _make_archive(ZipArchive, tmp_path, {"a.jpeg": jpeg, "b.JPG": jpeg})
+    calls: list[dict[str, str]] = []
+    original = Comic.rename_files
+
+    def spy(self: Comic, renames: dict[str, str], override: bool = False) -> None:
+        calls.append(dict(renames))
+        original(self, renames, override=override)
+
+    monkeypatch.setattr(Comic, "rename_files", spy)
+    outcome, names = _convert(file, ImageFormat.JPG)
+
+    assert outcome is Outcome.SUCCESS
+    assert calls == [{"a.jpeg": "a.jpg", "b.JPG": "b.jpg"}]
+    assert names == ["a.jpg", "b.jpg"]
+
+
 def test_convert_comic_images_never_overwrites_an_existing_page(tmp_path: Path) -> None:
     other = _encode(_pattern(mode="L"), "JPEG")
     file = _make_archive(ZipArchive, tmp_path, {"page.png": _png(), "page.jpg": other})
